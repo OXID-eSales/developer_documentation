@@ -100,3 +100,34 @@ Below is a list of **non-valid** entries:
 * ``/an/absolute/path`` - absolute paths are not allowed, only relative paths are accepted;
 * ``some/path/`` - ambiguous description of directory to filter, it's not clear if only the files are needed to be filtered or directories have to be included as well;
 * ``docs/*.txt`` - using wildcard character * within subdirectories is not allowed.
+
+Updating a theme
+----------------
+
+``composer update`` only copies the theme files. The theme settings stored in the database are not updated.
+
+After updating the active theme, run the theme activation again with the ``--force`` option to install new and remove
+obsolete theme settings:
+
+.. code:: bash
+
+    vendor/bin/oe-console oe:theme:activate <theme-id> --force
+
+Values of existing settings are kept. If the type of a setting has changed, its value is replaced with the one from
+``theme.php`` and the change is logged as a warning.
+
+Theme settings are stored per shop. In a multi-shop setup, run the command with ``--shop-id=<shop-id>`` for each shop
+in which the theme is active.
+
+If a child theme is active and its parent theme was updated, activate the parent theme first and then the child theme
+again. Activating the child theme only synchronizes the settings of the child theme. Run both commands together, as
+the shop uses the parent theme until the child theme is activated again:
+
+.. code:: bash
+
+    vendor/bin/oe-console oe:theme:activate <parent-theme-id>
+    vendor/bin/oe-console oe:theme:activate <child-theme-id>
+
+.. note::
+
+    Check the theme settings in the shop administration after updating a theme.
