@@ -62,6 +62,20 @@ either in the admin area, or via console command:
 
     vendor/bin/oe-console oe:theme:activate <theme-id>
 
+Updating a theme
+----------------
+
+If you confirm overwriting the theme files, ``composer update`` also installs the theme settings from the theme's
+``config.yaml`` for each shop. New settings are added and settings no longer declared in ``config.yaml`` are removed.
+If you decline, which is the default without interaction, files and settings are both skipped.
+
+Values of existing settings are kept. If the type of a setting has changed, its value is replaced with the one from
+``config.yaml`` and the change is logged as a warning.
+
+.. note::
+
+    Check the theme settings in the shop administration after updating a theme.
+
 .. _theme_type-20160524:
 
 type
