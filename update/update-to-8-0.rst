@@ -47,15 +47,24 @@ Specify the :command:`--no-dev` parameter if the development-related files are n
 
 |schritt| Obtaining new compilation
 -----------------------------------
-The following command executes all scripts to obtain the new compilation. For shop files, themes and modules, you will
-need to confirm that the update will overwrite the existing files.
+The following command executes all scripts to obtain the new compilation. For shop files, you will need to confirm
+that the update will overwrite the existing files. Theme packages are not copied, their ``assets`` directory is linked
+to ``source/out/<theme-id>`` without asking.
 
 .. code:: bash
 
    composer update --no-dev
 
+.. warning::
+
+    For theme packages with an ``assets`` directory, this command replaces ``source/out/<theme-id>`` with a link
+    to that directory. Files in ``source/out/<theme-id>`` are removed.
+
 |schritt| Deleting cache files
 ----------------------------------
+
+The composer plugin clears the shop cache at the end of ``composer update``. If it shows a warning that the cache
+could not be cleared, clear it manually:
 
 .. code:: bash
 
