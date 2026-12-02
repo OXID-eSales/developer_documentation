@@ -19,44 +19,27 @@ Prerequisites
 
 Ensure you have installed the :doc:`OXID Update Component <update-component>`.
 
+Steps 1 to 3 convert the files of a theme and are run on the theme's own source, for example a checkout
+of the theme's repository. Replace ``<theme-directory>`` with its path. Do not use the copy in ``vendor``;
+Composer replaces it on the next update.
+
 Step 1: Migrate ``theme.php`` to YAML
 -------------------------------------
 
 Converts a theme's ``theme.php`` (``$aTheme``) into a ``metadata.yaml`` (id, title,
-version, author, parent theme, etc.) and a ``config.yaml`` (the theme's default settings),
-and installs the theme's per-shop YAML configuration
-(``var/configuration/shops/<shop-id>/themes/<theme-id>.yaml``) with its ``source`` set to
-the theme directory, for every shop. Run it once per theme directory, including child
-themes.
+version, author, parent theme, etc.) and a ``config.yaml`` (the theme's default settings).
+Run it once per theme directory, including child themes.
 
 .. code:: bash
 
-    bin/oe-console oe:update:migrate-theme-metadata source/Application/views/<theme-id>
+    bin/oe-console oe:update:migrate-theme-metadata <theme-directory>
 
-Step 2: Migrate theme settings and the active theme state
----------------------------------------------------------
+.. note::
 
-Reads all theme settings from ``oxconfig`` (every ``oxmodule = 'theme:<theme-id>'`` entry,
-so custom parameters are included), decodes their type and value, and writes
-them into each theme's YAML configuration. The active theme (``sCustomTheme``, falling
-back to ``sTheme``) is activated, i.e. stored as the DI parameter
-``oxid_esales.theme.active`` in ``var/configuration/shops/<shop-id>/parameters.yaml``.
+    Running this command again overwrites ``config.yaml``. Any settings added to it since the
+    previous run, for example in step 2, may be lost.
 
-.. code:: bash
-
-    bin/oe-console oe:update:migrate-theme-configuration
-
-The settings are merged into the per-shop YAML configuration created in step 1: values
-already present are updated with the database value, and parameters that only exist in
-the database are added. A theme that has no YAML configuration yet (step 1 was not run
-for it) is skipped, and the command prints a warning listing those themes. Run step 1
-for them first, then repeat this command.
-
-OXID's standard theme settings are renamed to their new names in every migration
-step, for example ``sLogoFile`` becomes ``logoFile``. Custom settings keep their names.
-See `Renamed theme settings`_ for the full list.
-
-Step 3: Migrate templates to the theme setting service
+Step 2: Migrate templates to the theme setting service
 ------------------------------------------------------
 
 Rewrites ``oViewConf.getViewThemeParam('X')`` calls in a theme's ``.twig`` templates to
@@ -67,7 +50,7 @@ The getter is chosen from the setting's type in ``config.yaml``: ``getBoolean`` 
 
 .. code:: bash
 
-    bin/oe-console oe:update:migrate-theme-templates source/Application/views/<theme-id>
+    bin/oe-console oe:update:migrate-theme-templates <theme-directory>
 
 If a template references a setting that is not declared in the theme's ``config.yaml``,
 the command asks what to do with it:
@@ -83,14 +66,62 @@ declared. When the command runs non-interactively (for example with ``--no-inter
 or in CI), it cannot prompt: it prints a warning listing the undeclared settings and
 leaves them as-is.
 
-Step 4: Verify
+Step 3: Delete the legacy ``theme.php`` file
+--------------------------------------------
+
+Check ``metadata.yaml`` and ``config.yaml``, then delete the now-redundant ``theme.php`` from the
+theme directory; its data lives in the two files from step 1. Do this once per theme directory,
+including child themes.
+
+.. code:: bash
+
+    rm <theme-directory>/theme.php
+
+Step 4: Release and install the theme
+-------------------------------------
+
+Commit the changes and release a new version of the theme. Then update the theme in the shop to
+its new version:
+
+.. code:: bash
+
+    composer update <vendor>/<theme>:^<version>
+
+The composer plugin installs the theme's per-shop YAML configuration
+(``var/configuration/shops/<shop-id>/themes/<theme-id>.yaml``) for every shop. If the output says
+the theme is skipped, fix the reported problem and run the command again.
+
+Step 5: Migrate theme settings and the active theme state
+---------------------------------------------------------
+
+Reads all theme settings from ``oxconfig`` (every ``oxmodule = 'theme:<theme-id>'`` entry,
+so custom parameters are included), decodes their type and value, and writes
+them into each theme's YAML configuration. The active theme (``sCustomTheme``, falling
+back to ``sTheme``) is activated, i.e. stored as the DI parameter
+``oxid_esales.theme.active`` in ``var/configuration/shops/<shop-id>/parameters.yaml``.
+
+.. code:: bash
+
+    bin/oe-console oe:update:migrate-theme-configuration
+
+The settings are merged into the per-shop YAML configuration installed in step 4: values
+already present are updated with the database value, and parameters that only exist in
+the database are added. A theme that has no YAML configuration yet (it is not installed
+with Composer) is skipped, and the command prints a warning listing those themes. Install
+them first, then repeat this command.
+
+OXID's standard theme settings are renamed to their new names in every migration
+step, for example ``sLogoFile`` becomes ``logoFile``. Custom settings keep their names.
+See `Renamed theme settings`_ for the full list.
+
+Step 6: Verify
 --------------
 
 Open the theme settings page in the admin area and the storefront, and confirm the theme
 renders with the expected settings. The theme settings are now read from the YAML
 configuration.
 
-Step 5: Remove the theme configuration from the database
+Step 7: Remove the theme configuration from the database
 --------------------------------------------------------
 
 Once the migration is verified, remove the now-redundant theme data from ``oxconfig``
@@ -104,21 +135,6 @@ confirmation before deleting; use ``--force`` to skip the prompt in automated se
 .. warning::
     This permanently deletes the theme configuration from the database. Make sure the
     migration has been verified first.
-
-Step 6: Delete the legacy ``theme.php`` file
---------------------------------------------
-
-Once the migration is verified, delete the now-redundant ``theme.php`` from the theme
-directory; its data lives in ``metadata.yaml`` and ``config.yaml`` from step 1. Do this
-once per theme directory, including child themes.
-
-.. code:: bash
-
-    rm source/Application/views/<theme-id>/theme.php
-
-.. warning::
-    This permanently deletes ``theme.php``. Make sure the migration has been verified
-    first.
 
 Renamed theme settings
 ----------------------
@@ -194,7 +210,7 @@ this list, including custom settings you added, keep their names.
 Custom parameters and child themes
 ----------------------------------
 
-* Custom theme parameters are migrated automatically in step 2 as long as they were
+* Custom theme parameters are migrated automatically in step 5 as long as they were
   stored under ``oxmodule = 'theme:<theme-id>'`` in ``oxconfig``.
 * Read custom parameters in code through ``ThemeSettingServiceInterface`` (or
   ``ViewConfig::getThemeSettings()`` in templates) instead of ``Config::getConfigParam()``
