@@ -28,7 +28,7 @@ To receive their represented values, use the methods provided by the shop framew
 No global functions
 ^^^^^^^^^^^^^^^^^^^
 
-Avoid creating new global functions (e.g. in the :file:`modules/functions.php` file).
+Avoid creating new global functions.
 
 PHP code
 ^^^^^^^^

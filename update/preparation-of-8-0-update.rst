@@ -26,6 +26,40 @@ This document provides the steps to update your shop from version 7.x to the new
     class name instead (e.g. ``OxidEsales\Eshop\Application\Model\Article``).
 
 .. note::
+    Request handling moved to the Symfony HTTP kernel. Modules must not send output or headers themselves any more:
+    ``Utils::showMessageAndExit()``, ``Utils::setHeader()``, ``Core\Output`` and ``Core\Header`` were removed.
+    Return a Symfony ``Response`` from the controller action instead, or add headers in a ``kernel.response``
+    subscriber. ``Utils::redirect()`` now throws a ``RedirectException`` that the kernel turns into the redirect, so
+    the call must not be wrapped in a ``catch (\Throwable)``. ``BeforeHeadersSendEvent`` and ``ApplicationExitEvent``
+    were replaced by ``kernel.response``. :file:`api.php` is deprecated; route ``/api/`` to :file:`index.php` instead.
+    :file:`source/modules/functions.php` is no longer included; load its functions through Composer's
+    ``autoload.files``.
+    :doc:`See details </development/tell_me_about/request_handling>`
+
+.. note::
+    Modules must also be adapted to these removals and signature changes:
+
+    * ``Utils::showOfflinePage()``, ``Utils::handlePageNotFoundError()``, ``Utils::simpleRedirect()`` and
+      ``error_404_handler()`` were removed: throw a ``ShopOfflineException`` or ``RoutingException`` or call
+      ``Utils::redirect()`` instead.
+    * ``Oxid``, ``ShopControl::start()`` and ``WidgetControl::start()`` were removed: custom entry points call
+      ``ShopRunnerInterface::run()`` as :file:`index.php` does.
+    * ``UtilsView::getTemplateOutput()``, ``Email::makeOutputProcessing()`` and ``HeaderGeneratorBridgeInterface`` were
+      removed: use ``TemplateRendererBridgeInterface``, ``BeforeEmailSendEvent`` and ``FileResponseFactoryInterface``.
+    * Methods that sent output, such as ``ListComponentAjax::processRequest()`` and ``File::download()``, return a
+      ``Response``, and ``BaseController`` declares ``protected ?Response $response``, ``setResponse()``,
+      ``hasResponse()`` and ``getResponse()``: overriding or redeclaring these members requires compatible types.
+
+.. note::
+    The API rate limiter was merged into the storefront rate limiter, which is now enabled by default with the single
+    rule ``api`` for ``/api/`` paths and JSON routes. The parameters ``oxid_esales.rate_limiter.enabled``, ``limit``,
+    ``interval``, ``policy`` and ``excluded_routes`` are no longer read; configure
+    ``oxid_esales.rate_limiter.storefront.*`` instead. The default rules no longer include the 7.6 rule ``global``,
+    and your own rule list replaces the ``api`` rule. JSON errors of ``/api/`` paths are RFC 7807 problem details
+    instead of ``{"error": ...}``.
+    :doc:`See details </development/tell_me_about/rate_limiting>`
+
+.. note::
     Module components that do not implement ``ViewDataKeyProviderInterface`` now appear in the template
     view data under their fully qualified class name instead of their old ``oxcmp_*`` key. If your module
     provides a component and its template still references the old key (e.g. ``{$oxcmp_mycomponent}``),

@@ -47,6 +47,60 @@ oxid_esales.shop_source_directory
 
 oxid_esales.debug_mode
     By default, this parameter will take the value of the environment variable ``OXID_DEBUG_MODE`` to enable or disable debugging.
+    In debug mode, errors show Symfony's exception page (HTML) or carry ``detail`` (the exception message), ``class`` and
+    ``trace`` in the JSON problem body.
+
+oxid_esales.http.exceptions
+    Maps exception classes to the HTTP status code and the log level used when they are not handled by the controller.
+    ``status_code`` turns the exception into the corresponding HTTP error, ``log_level`` overrides the default
+    (``critical`` for server errors, ``error`` for client errors). Every entry needs both
+    ``status_code`` and ``log_level`` (use ``null`` to keep the default). Overriding the parameter replaces the whole
+    map, so copy the default entries you want to keep. ``RoutingException``, ``AccessDeniedException`` and
+    ``FileTypeNotAllowedException`` get their status code only from this map. Default:
+
+    .. code:: yaml
+
+        oxid_esales.http.exceptions:
+            OxidEsales\EshopCommunity\Core\Exception\RoutingException:
+                status_code: 404
+                log_level: info
+            Symfony\Component\HttpKernel\Exception\NotFoundHttpException:
+                status_code: null
+                log_level: info
+            Symfony\Component\HttpKernel\Exception\TooManyRequestsHttpException:
+                status_code: null
+                log_level: info
+            OxidEsales\EshopCommunity\Internal\Framework\Http\Exception\ShopOfflineException:
+                status_code: null
+                log_level: info
+            OxidEsales\EshopCommunity\Internal\Framework\Http\Exception\AccessDeniedException:
+                status_code: 403
+                log_level: info
+            OxidEsales\EshopCommunity\Internal\Framework\FileSystem\Validator\FileTypeNotAllowedException:
+                status_code: 400
+                log_level: warning
+
+oxid_esales.http.security_headers
+    Headers added to every response that does not set them itself. An empty string disables a header. Overriding the
+    parameter replaces the whole map. Default:
+
+    .. code:: yaml
+
+        oxid_esales.http.security_headers:
+            X-Frame-Options: 'SAMEORIGIN'
+            X-Content-Type-Options: 'nosniff'
+            Referrer-Policy: 'strict-origin-when-cross-origin'
+
+oxid_esales.http.default_cache_control
+    ``Cache-Control`` value for responses without an own cache policy. A response has an own cache policy when it sets
+    ``max-age``, ``s-maxage``, ``public`` or ``no-store``, has an ``Expires``, ``ETag`` or ``Last-Modified`` header, or
+    is a 200, 203, 300, 301, 302, 304, 404 or 410 response of a controller with the ``#[Cache]`` attribute. Any other
+    ``Cache-Control`` value, for example ``no-cache`` alone, is replaced. If the session is started or the response
+    sets cookies, ``public`` and ``s-maxage`` do not count, as they are replaced by ``private``. An empty string keeps
+    Symfony's default ``no-cache, private``. Default: ``no-store, no-cache, must-revalidate``
+
+oxid_esales.http.charset
+    Charset of text responses without an explicit one and of the error pages. Default: ``UTF-8``
 
 oxid_esales.smtp_debug_mode
     If you encounter issues when sending emails through an SMTP server, this parameter will assist you in diagnosing and resolving the errors.
@@ -95,9 +149,6 @@ oxid_esales.alternative_image_url
 
 oxid_esales.shop_logo
     Path for shop Image file.
-
-oxid_esales.max_product_picture_count
-    Specifies the maximum number of images a model can have.
 
 oxid_esales.basket_reservation_cleanup_rate
     This value determines how many expired basket reservations are cleaned per
@@ -235,5 +286,6 @@ oxid_esales.cacheable_user_components
 oxid_esales.demo_shop_mode
     Enables shop demo mode.
 
-oxid_esales.utility.hash.service.password_hash.bcrypt.cost, oxid_esales.utility.hash.service.password_hash.argon2.memory_cost, oxid_esales.utility.hash.service.password_hash.argon2.time_cost, oxid_esales.utility.hash.service.password_hash.argon2.threads
-    Configurations for the password hashing algorithm (see  `password_hash() <https://php.net/manual/en/function.password-hash.php>`__ documentation)
+oxid_esales.utility.hash.service.password_hash.bcrypt.cost
+    Cost of the bcrypt password hashing (see `password_hash() <https://php.net/manual/en/function.password-hash.php>`__
+    documentation). Default: ``12``

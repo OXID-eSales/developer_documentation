@@ -12,13 +12,14 @@ usual non-standard variants (for example ``X-Forwarded-Ssl`` or ``Front-End-Http
 .. important::
 
     Forwarded headers are only trusted when the request comes from a configured trusted proxy.
-    If none are configured, they are ignored.
+    If none are configured, they are ignored. Exception: an ``X-Forwarded-Server`` header
+    containing ``ssl`` or ``secure-online-shopping.de`` always marks the request as HTTPS.
 
 Configuration
 -------------
 
 Add the offloader's IP addresses (or CIDR ranges) to the
-``oxid_esales.request.trusted_proxies`` parameter in :file:`var/configuration/configurable_services.yaml`:
+``oxid_esales.request.trusted_proxies`` parameter in :file:`var/configuration/parameters.yaml`:
 
 |example|
 

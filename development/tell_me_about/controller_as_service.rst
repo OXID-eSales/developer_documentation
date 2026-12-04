@@ -24,7 +24,11 @@ Controller Class
 
 New service controllers are very similar to standard controllers; they must extend
 `OxidEsales\EshopCommunity\Core\Controller\BaseController` or
-implement `OxidEsales\EshopCommunity\Internal\Framework\Controller\ViewControllerInterface`.
+implement `OxidEsales\EshopCommunity\Internal\Framework\Controller\ViewControllerInterface`, including its
+`setResponse()`, `hasResponse()` and `getResponse()` methods, which `BaseController` already provides.
+
+An action may return a Symfony `Response`, which the shop sends as it is; without a return value the controller's
+template is rendered. See :doc:`request_handling`.
 
 |example|
 
@@ -33,14 +37,15 @@ implement `OxidEsales\EshopCommunity\Internal\Framework\Controller\ViewControlle
     namespace MyModule;
 
     use OxidEsales\EshopCommunity\Core\Controller\BaseController;
+    use Symfony\Component\HttpFoundation\Response;
 
     class MyModuleController extends BaseController
     {
         protected $_sThisTemplate = '@moduleId/my_module_controller';
 
-        public function helloWorld(): void
+        public function helloWorld(): Response
         {
-            echo 'Hello world!';
+            return new Response('Hello world!');
         }
     }
 
@@ -135,19 +140,18 @@ For example, if you want to decorate only the `init()` function:
     namespace MyModule;
 
     use OxidEsales\EshopCommunity\Internal\Framework\Controller\AbstractControllerDecorator;
-    use OxidEsales\EshopCommunity\Internal\Framework\Controller\ViewControllerInterface;
 
     class ControllerAsServiceDecorator extends AbstractControllerDecorator
     {
-        public function __construct(protected readonly ViewControllerInterface $originalController)
-        {
-        }
-
         public function init()
         {
             $this->doSomethingExtra();
             // and don't forget to call original method!
-            $this->originalController->init();
+            $this->controller->init();
+        }
+
+        private function doSomethingExtra(): void
+        {
         }
     }
 
@@ -158,6 +162,6 @@ Then register your decorator in a :file:`services.yaml`, remember that decorator
 .. code:: yaml
 
       MyModule\ControllerAsServiceDecorator:
-        decorates: Oxid\ControllerAsService
+        decorates: MyModule\MyModuleController
         arguments: [ '@.inner' ]
         public: true

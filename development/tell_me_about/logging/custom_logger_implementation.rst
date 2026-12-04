@@ -1,16 +1,16 @@
 Implement a custom PSR-3 logger
 ===============================
 
-Changing the PSR-3 implementation, which is used by OXID eShop is as easy as creating a PHP function named ``getLogger()`` in the file :file:`source/modules/functions.php`.
+OXID eShop takes its logger from the DI container as the service ``Psr\Log\LoggerInterface``. To change the
+implementation, register your own service under that id in :file:`var/configuration/services.yaml` of your project
+(a module can do the same in its :file:`services.yaml`; see :doc:`../dic/project_configuration` for the configuration
+folders and their loading order) and rebuild the container cache:
 
-This new global function will completely override the implementation as defined in :file:`source/overridablefunctions.php`.
+.. code:: bash
 
-.. note::
+    ./vendor/bin/oe-console oe:cache:clear
 
-    The file :file:`source/modules/functions.php` does not exist by default and may have to be created first.
-
-
-``\getLogger()`` must return an instance of a PSR-3 compatible logging implementation.
+The service must be an instance of a PSR-3 compatible logging implementation.
 Of course you can write your own implementation.
 But you can also use `Monolog <https://github.com/Seldaek/monolog>`__ as a base. It offers plenty of possibilities
 with lots of existing Handlers, Formatters or Processors.
@@ -19,87 +19,93 @@ with lots of existing Handlers, Formatters or Processors.
 Code example
 ------------
 
-The following code example implements ``\getLogger()`` using `Monolog <https://github.com/Seldaek/monolog>`__ and
-`phpdotenv <https://github.com/vlucas/phpdotenv>`__. It is just a quick sketch to give you an idea, of what if possible.
+The following example builds the logger in a factory and registers it as the shop logger. It uses
+`Monolog <https://github.com/Seldaek/monolog>`__ and the ``ENVIRONMENT`` variable from :file:`.env`.
+It is just a quick sketch to give you an idea of what is possible.
+
+.. code:: yaml
+
+    services:
+        MyProject\Logging\LoggerFactory: ~
+
+        Psr\Log\LoggerInterface:
+            factory: ['@MyProject\Logging\LoggerFactory', 'create']
+            public: true
 
 .. code:: php
 
-    /**
-     * Return an instance of a PSR-3 compatible logger
-     *
-     * @return \Psr\Log\LoggerInterface
-     */
-    function getLogger()
+    namespace MyProject\Logging;
+
+    use Monolog\Formatter\LineFormatter;
+    use Monolog\Handler\BrowserConsoleHandler;
+    use Monolog\Handler\PushoverHandler;
+    use Monolog\Handler\StreamHandler;
+    use Monolog\Logger;
+    use Psr\Log\LoggerInterface;
+    use Psr\Log\LogLevel;
+    use Psr\Log\NullLogger;
+
+    class LoggerFactory
     {
-        $exceptionFormatter = new \Monolog\Formatter\LineFormatter();
-        $exceptionFormatter->includeStacktraces(true);
+        public function create(): LoggerInterface
+        {
+            $exceptionFormatter = new LineFormatter();
+            $exceptionFormatter->includeStacktraces(true);
 
-        /**
-         * In development environments everything will be logged to the browser console
-         */
-        if ('DEV' === getenv('ENVIRONMENT')) {
-            // See custom formatter example below
-            // $exceptionFormatter = new \MyNamespace\ExceptionFormatter();
-            // $exceptionFormatter->includeStacktraces(true);
+            /**
+             * In development environments everything is logged to the browser console
+             */
+            if ('DEV' === getenv('ENVIRONMENT')) {
+                // See custom formatter example below
+                // $exceptionFormatter = new \MyNamespace\ExceptionFormatter();
+                // $exceptionFormatter->includeStacktraces(true);
 
-            $debugHandler = new \Monolog\Handler\BrowserConsoleHandler(\Monolog\Logger::DEBUG);
-            $debugHandler->setFormatter($exceptionFormatter);
+                $debugHandler = new BrowserConsoleHandler(LogLevel::DEBUG);
+                $debugHandler->setFormatter($exceptionFormatter);
 
-            $logger = new Logger('test logger');
-            $logger->pushHandler($debugHandler);
-        }
+                $logger = new Logger('MyShop logger');
+                $logger->pushHandler($debugHandler);
 
-        /**
-         * In testing environments nothing will be logged.
-         * This may no make a lot of sense, depending on the use case.
-         */
-        if ('TEST' === getenv('ENVIRONMENT')) {
-            $logger = new Psr\Log\NullLogger();
-        }
+                return $logger;
+            }
 
-        /**
-         * In staging and productive environments errors are collected in Sentry.
-         */
-        if (
-            'STAGE' === getenv('ENVIRONMENT') ||
-            'PROD' === getenv('ENVIRONMENT')
-        ) {
-            //
-            $ravenClient = new \Raven_Client(getenv('SENTRY_DSN'));
-            $errorHandler = new Monolog\Handler\RavenHandler(
-                $ravenClient,
-                \Monolog\Logger::ERROR
-            );
+            /**
+             * In testing environments nothing is logged.
+             * This may not make a lot of sense, depending on the use case.
+             */
+            if ('TEST' === getenv('ENVIRONMENT')) {
+                return new NullLogger();
+            }
+
+            /**
+             * In staging and production errors go to a file, and really critical stuff is sent to an
+             * instant messaging channel like Pushover or Slack as well.
+             */
+            $errorHandler = new StreamHandler(getenv('LOG_FILE'), LogLevel::ERROR);
             $errorHandler->setFormatter($exceptionFormatter);
 
             $logger = new Logger('MyShop logger');
-            $logger->pushHandler($debugHandler);
+            $logger->pushHandler($errorHandler);
+
+            if ('PROD' === getenv('ENVIRONMENT')) {
+                $logger->pushHandler(
+                    new PushoverHandler(
+                        getenv('PUSHOVER_TOKEN'),
+                        [getenv('PUSHOVER_PRIMARY_SUPPORT_LEVEL_USER'), getenv('PUSHOVER_CTO_USER')],
+                        'Critical error on shop XY. Your immediate action required.',
+                        LogLevel::CRITICAL
+                    )
+                );
+            }
+
+            /**
+             * You may use a processor, which enriches the log record with contextual information,
+             * like the Session ID, shop ID or the current memory usage.
+             */
+            // $logger->pushProcessor(new \MyNamespace\Processor());
+
+            return $logger;
         }
-
-        /**
-         * Really critical stuff should be logged to an instant messaging channel
-         * like Pushover or Slack.
-         */
-        if ('PROD' === getenv('ENVIRONMENT')) {
-            $criticalHandler = new \Monolog\Handler\PushoverHandler(
-                getenv('PUSHOVER_TOKEN'),
-                [getenv('PUSHOVER_PRIMARY_SUPPORT_LEVEL_USER'), getenv('PUSHOVER_CTO_USER')],
-                'Critical error on shop XY. Your immediate action required.',
-                \Monolog\Logger::CRITICAL
-            );
-
-            $logger = new Logger('MyShop logger');
-            $logger->pushHandler($criticalHandler);
-        }
-
-        /**
-         * You may use a processor, which enriches the log record with contextual information,
-         * like the Session ID, shop ID or the current memory usage.
-         */
-         // $myProcessor = new \MyNamespace\Processor();
-         // $logger->pushProcessor($myProcessor);
-
-        return $logger;
     }
 
 
@@ -153,8 +159,8 @@ If the configuration options are not sufficient for you needs, you can also impl
     // You would use it instead of the default formatter in the example above
     $exceptionFormatter = new \MyNamespace\ExceptionFormatter();
     $exceptionFormatter->includeStacktraces(true);
-    
-    
+
+
 Creating a custom logger for a module
 -------------------------------------
 
@@ -181,7 +187,7 @@ Sometimes you need a custom logger inside a module. You can create a Logger insi
             return $logger;
         }
     }
-    
+
 
 You can use the logger like this:
 

@@ -16,35 +16,32 @@ For more information about the :class:`CacheItemPoolInterface`, see `Psr\Cache\C
 Implementation of Interface
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
-Symfony :class:`FilesystemAdapter` is used as default which is an adapter provided by Symfony that offers caching functionality and implements the `PSR-6 standards <https://www.php-fig.org/psr/psr-6/>`__.
+The default implementation is :class:`GenerationalTagAwareAdapter`, which implements the
+`PSR-6 standards <https://www.php-fig.org/psr/psr-6/>`__. It keeps the items in a Symfony
+:class:`PhpFilesAdapter` wrapped in a :class:`TagAwareAdapter`, in one directory per shop and cache
+generation. Clearing the shop cache starts a new generation.
 
-For more information about the Symfony Filesystem adapter, see `Filesystem Cache Adapter <https://symfony.com/doc/current/components/cache/adapters/filesystem_adapter.html>`__.
+For more information about the Symfony PHP files adapter, see
+`PHP Files Cache Adapter <https://symfony.com/doc/current/components/cache/adapters/php_files_adapter.html>`__.
 
 Configuration
 ^^^^^^^^^^^^^
 
-Default configuration is defined in the corresponding :file:`services.yaml` under :class:`Cache\\Pool` as such:
+Default configuration is defined in the corresponding :file:`services.yaml` under :class:`Cache\\Adapter` as such:
 
 .. code-block:: yaml
 
-    Psr\Cache\CacheItemPoolInterface:
+    Symfony\Component\Cache\Adapter\TagAwareAdapterInterface:
 
-Cache Item Pool Factory Interface
----------------------------------
+Replacing the Default Implementation
+------------------------------------
 
-This factory contract guarantees a smooth replacement of the default implementation.
+Override the ``Symfony\Component\Cache\Adapter\TagAwareAdapterInterface`` service.
+``Psr\Cache\CacheItemPoolInterface`` and ``Symfony\Contracts\Cache\TagAwareCacheInterface`` are aliases of it.
+Keep the caches of the shops apart, for example with ``%oxid_esales.current_shop_id%`` in the namespace.
 
-.. code-block:: php
-
-    interface CacheItemPoolFactoryInterface
-    {
-        public function create(int $shopId): CacheItemPoolInterface;
-    }
-
-Implementation of Factory Interface
-^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-
-Implementation of the interface is straightforward; the crucial aspect is to configure the `namespace` parameter properly to ensure caches are segregated between shops.
+Clearing the shop cache starts a new generation of the default implementation and dispatches
+``ClearShopCacheEvent`` for each cleared shop. A replacement has to clear the pool of that shop on this event.
 :ref:`See examples <caching-tutorials-20240514>`
 
 
@@ -63,8 +60,8 @@ Implementation of Cleaner Interface
 
 :class:`ShopCacheFacade` implements the interface and guarantees the invocation of the appropriate services to purge all caches. It can be used via `DI`
 
-Using the Symfony Filesystem adapter
-====================================
+Using the cache pool
+====================
 
 |procedure|
 

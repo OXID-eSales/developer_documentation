@@ -41,8 +41,8 @@ Example
             </div>
         </form>
 
-    If the controller key is not found within the shop or modules, it is assumed that the controller key is a class with this name.
-    If there is no class with this name present, the OXID eShop will redirect to the shop front page.
+    If the controller key cannot be resolved within the shop or modules, the OXID eShop answers with HTTP 404; without
+    debug mode the storefront shows the theme's ``message/err_404`` page.
 
 .. important::
 

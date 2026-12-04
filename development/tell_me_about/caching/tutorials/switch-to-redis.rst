@@ -2,9 +2,8 @@ Switching to Redis
 ==================
 .. _redis-caching-tutorial-20240514:
 
-Replace the default cache implementation with Redis by implementing the `CacheItemPoolFactoryInterface` to create a `Symfony redis adapter <https://symfony.com/doc/current/components/cache/adapters/redis_adapter.html>`_.
-
-For an illustration, check our `demo component <https://github.com/OXID-eSales/component-template>`_.
+Replace the default cache implementation with the
+`Symfony Redis tag-aware adapter <https://symfony.com/doc/current/components/cache/adapters/redis_adapter.html>`__.
 
 |prerequisites|
 
@@ -12,31 +11,73 @@ For an illustration, check our `demo component <https://github.com/OXID-eSales/c
 
   For more information, see `How to Deploy and Run Redis in a Docker Container <https://redis.io/learn/operate/orchestration/docker>`__.
 
+* The Redis server uses the ``noeviction`` or a ``volatile-*`` eviction policy (``maxmemory-policy``). With other
+  policies, the tag-aware adapter does not save items.
+
+* PHP has the ``redis`` extension.
+
 |procedure|
 
-1. Implementation of `CacheItemPoolFactoryInterface` and
-using `Symfony redis adapter <https://symfony.com/doc/current/components/cache/adapters/redis_adapter.html>`_.
-The key point here is to configure the namespace parameter.
+1. Create an event subscriber that clears the Redis pool of the shop named by ``ClearShopCacheEvent``. The shop
+   dispatches this event for every shop whose cache it clears, which is not always the current shop.
 
 .. code-block:: php
 
-    return new RedisAdapter(
-        RedisAdapter::createConnection($this->dsn),
-        namespace: "cache_items_shop_$shopId",
-    );
+    <?php
 
-2. In the service YAML file, define the service. In the `cache.redis.dsn` parameter, use your own Redis server's DNS.
+    namespace MyVendor\MyComponent\Cache;
+
+    use OxidEsales\EshopCommunity\Internal\Framework\Cache\Event\ClearShopCacheEvent;
+    use Redis;
+    use Symfony\Component\Cache\Adapter\RedisTagAwareAdapter;
+    use Symfony\Component\EventDispatcher\EventSubscriberInterface;
+
+    class ClearRedisCacheSubscriber implements EventSubscriberInterface
+    {
+        public function __construct(private readonly Redis $redis)
+        {
+        }
+
+        public static function getSubscribedEvents(): array
+        {
+            return [ClearShopCacheEvent::class => 'clearPool'];
+        }
+
+        public function clearPool(ClearShopCacheEvent $event): void
+        {
+            (new RedisTagAwareAdapter($this->redis, 'cache_items_shop_' . $event->getShopId()))->clear();
+        }
+    }
+
+2. In :file:`src/Cache/services.yaml`, override the ``Symfony\Component\Cache\Adapter\TagAwareAdapterInterface``
+   service and register the subscriber. The key point here is the namespace: it keeps the caches of the shops apart
+   and has to match the namespace in the subscriber. In the ``cache.redis.dsn`` parameter, use the DSN of your own
+   Redis server.
 
 .. code-block:: yaml
 
-    cache.redis.dsn: 'redis://localhost:6379'
+    parameters:
+        cache.redis.dsn: 'redis://localhost:6379'
 
-    OxidEsales\EshopCommunity\Internal\Framework\Cache\Pool\CacheItemPoolFactoryInterface:
-        class: OxidEsales\ComponentTemplate\Cache\RedisCacheItemPoolFactory
-        arguments:
-            $dsn: '%cache.redis.dsn%'
+    services:
+        _defaults:
+            autowire: true
 
-3. In the root service YAML file of the component, import the new factory service:
+        Redis:
+            class: Redis
+            factory: ['Symfony\Component\Cache\Adapter\RedisAdapter', 'createConnection']
+            arguments: ['%cache.redis.dsn%']
+
+        Symfony\Component\Cache\Adapter\TagAwareAdapterInterface:
+            class: Symfony\Component\Cache\Adapter\RedisTagAwareAdapter
+            arguments:
+                $redis: '@Redis'
+                $namespace: 'cache_items_shop_%oxid_esales.current_shop_id%'
+
+        MyVendor\MyComponent\Cache\ClearRedisCacheSubscriber:
+            tags: ['kernel.event_subscriber']
+
+3. In the root service YAML file of the component, import the new services:
 
 .. code-block:: yaml
 
