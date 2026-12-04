@@ -32,7 +32,6 @@ Available options:
     * naming
     * typeDeclarations
     * earlyReturn
-    * strictBooleans
     * privatization
 
 .. note::

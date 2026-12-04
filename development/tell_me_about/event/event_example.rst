@@ -76,7 +76,7 @@ And last but not least there is this static method called `getSubscribedEvents`.
           $this->logDatabaseActivity($event->getModel());
       }
 
-      public static function getSubscribedEvents()
+      public static function getSubscribedEvents(): array
       {
           return [
               AfterModelUpdateEvent::NAME => 'logDatabaseUpdate',
